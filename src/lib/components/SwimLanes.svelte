@@ -3,35 +3,46 @@
   import { uiStore } from '$lib/stores/ui.svelte';
   import type { LaneType, QaraEvent } from '$lib/types';
   
-  const laneConfig: Record<LaneType, { label: string; color: string; bgColor: string }> = {
-    router: { label: 'Router', color: 'bg-blue-500', bgColor: 'bg-blue-900/30' },
-    orchestrator: { label: 'Orchestrator', color: 'bg-purple-500', bgColor: 'bg-purple-900/30' },
-    research: { label: 'Research', color: 'bg-green-500', bgColor: 'bg-green-900/30' },
-    llm: { label: 'LLM', color: 'bg-orange-500', bgColor: 'bg-orange-900/30' },
-    system: { label: 'System', color: 'bg-gray-500', bgColor: 'bg-gray-900/30' }
+  const laneConfig: Record<LaneType, { label: string; color: string; bgColor: string; barColor: string }> = {
+    router: { label: 'Router', color: 'bg-blue-500', bgColor: 'bg-blue-900/20', barColor: '#3b82f6' },
+    orchestrator: { label: 'Orchestrator', color: 'bg-purple-500', bgColor: 'bg-purple-900/20', barColor: '#a855f7' },
+    research: { label: 'Research', color: 'bg-green-500', bgColor: 'bg-green-900/20', barColor: '#22c55e' },
+    llm: { label: 'LLM', color: 'bg-orange-500', bgColor: 'bg-orange-900/20', barColor: '#f97316' },
+    system: { label: 'System', color: 'bg-gray-500', bgColor: 'bg-gray-900/20', barColor: '#6b7280' }
   };
   
   const lanes: LaneType[] = ['router', 'orchestrator', 'research', 'llm'];
   
   function getEventPosition(event: QaraEvent): number {
     const { start, duration } = eventStore.timeline;
-    if (duration === 0) return 0;
-    return ((event.timestamp - start) / duration) * 100;
+    if (duration === 0) return 5;
+    return 5 + ((event.timestamp - start) / duration) * 90;
   }
   
   function getEventWidth(event: QaraEvent): number {
     const data = event.data;
     if ('durationMs' in data && typeof data.durationMs === 'number') {
       const { duration } = eventStore.timeline;
-      if (duration === 0) return 2;
-      return Math.max((data.durationMs / duration) * 100, 2);
+      if (duration === 0) return 3;
+      return Math.max((data.durationMs / duration) * 90, 3);
     }
-    return 2;
+    return 3;
   }
   
   function formatTimeAxis(ms: number): string {
-    if (ms < 1000) return `${ms}ms`;
+    if (ms < 1000) return `${Math.round(ms)}ms`;
     return `${(ms / 1000).toFixed(1)}s`;
+  }
+  
+  function getEventLabel(event: QaraEvent): string | null {
+    const data = event.data;
+    if (event.lane === 'llm' && 'client' in data) {
+      return data.client as string;
+    }
+    if (event.type === 'skill.route' && 'matchedSkill' in data) {
+      return (data.matchedSkill as string).replace('research-', '');
+    }
+    return null;
   }
 </script>
 
@@ -65,17 +76,23 @@
         </button>
         
         <!-- Lane content -->
-        <div class="flex-1 relative h-12 {config.bgColor}">
+        <div class="flex-1 relative h-12 {config.bgColor} overflow-hidden">
           {#if isVisible}
             {#each events as event (event.id)}
               {@const left = getEventPosition(event)}
               {@const width = getEventWidth(event)}
+              {@const isSelected = uiStore.selectedEventId === event.id}
+              {@const label = getEventLabel(event)}
               <button
-                class="absolute top-2 h-8 {config.color} rounded opacity-80 hover:opacity-100 transition-opacity min-w-[8px]"
-                style="left: {left}%; width: {width}%;"
+                class="event-bar absolute top-2 h-8 rounded-sm hover:brightness-125 flex items-center justify-center overflow-hidden {isSelected ? 'ring-2 ring-white' : ''}"
+                style="left: {left}%; width: {width}%; background-color: {config.barColor};"
                 onclick={() => uiStore.selectEvent(event.id)}
                 title="{event.type}"
-              ></button>
+              >
+                {#if label}
+                  <span class="event-label text-[10px] font-medium text-white/90 px-1 truncate">{label}</span>
+                {/if}
+              </button>
             {/each}
           {/if}
         </div>
@@ -89,3 +106,33 @@
     </div>
   {/if}
 </div>
+
+<style>
+  .event-bar {
+    min-width: 24px;
+    transition: left 150ms ease-out, width 150ms ease-out, opacity 150ms ease-out;
+    opacity: 0.85;
+    animation: fadeIn 200ms ease-out;
+  }
+  
+  .event-bar:hover {
+    opacity: 1;
+    z-index: 10;
+  }
+  
+  .event-label {
+    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+    white-space: nowrap;
+  }
+  
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: scaleX(0.8);
+    }
+    to {
+      opacity: 0.85;
+      transform: scaleX(1);
+    }
+  }
+</style>

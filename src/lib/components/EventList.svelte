@@ -23,6 +23,10 @@
   function getEventSummary(event: QaraEvent): string {
     const data = event.data;
     switch (event.type) {
+      case 'session.start':
+        return `${data.input}`;
+      case 'session.end':
+        return data.success ? `✓ ${((data.durationMs as number) / 1000).toFixed(1)}s` : '✗ Failed';
       case 'skill.route':
         return `→ ${data.matchedSkill} (${((data.confidence as number) * 100).toFixed(0)}% ${data.matchType})`;
       case 'skill.start':
@@ -31,6 +35,8 @@
         return `${data.phase}: ${((data.progress as number) * 100).toFixed(0)}%`;
       case 'skill.complete':
         return data.success ? `✓ ${((data.durationMs as number) / 1000).toFixed(1)}s` : '✗ Failed';
+      case 'skill.error':
+        return `✗ ${data.error}`;
       case 'research.validate':
         return data.isClear ? `✓ ${(data.topics as string[]).length} topics` : '? Needs clarification';
       case 'research.decompose':
@@ -43,6 +49,10 @@
         return `${data.verified}/${data.claimsChecked} verified`;
       case 'research.synthesize':
         return `${data.sourcesUsed} sources`;
+      case 'llm.request':
+        return `${data.client} → ${data.function}`;
+      case 'llm.response':
+        return data.success ? `${data.client} ✓ ${((data.durationMs as number) / 1000).toFixed(1)}s` : `${data.client} ✗`;
       default:
         return JSON.stringify(data).slice(0, 50);
     }
@@ -56,10 +66,10 @@
     
     <div
       class="hover:bg-gray-800/50 cursor-pointer transition-colors {isSelected ? 'bg-gray-800' : ''}"
-      onclick={() => uiStore.selectEvent(event.id)}
+      onclick={() => { uiStore.selectEvent(event.id); uiStore.toggleEventExpanded(event.id); }}
       role="button"
       tabindex="0"
-      onkeydown={(e) => e.key === 'Enter' && uiStore.selectEvent(event.id)}
+      onkeydown={(e) => e.key === 'Enter' && uiStore.toggleEventExpanded(event.id)}
     >
       <!-- Row -->
       <div class="flex items-center gap-3 px-4 py-2 text-sm">
